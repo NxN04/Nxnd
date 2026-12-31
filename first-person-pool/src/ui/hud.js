@@ -1,5 +1,5 @@
 // Everything drawn in HTML. Reads game state and reports what the player pressed.
-import { legalBalls } from '../rules/versus.js';
+import { validCall } from '../rules/versus.js';
 import { POCKET_NAMES } from '../physics/table.js';
 import { CONTROLS, RULES, PHYSICS } from './pages.js';
 
@@ -11,8 +11,15 @@ export class Hud {
     const click = (id, fn) => $(id).addEventListener('click', (e) => { e.currentTarget.blur(); fn(); });
     click('menuBtn', on.menu); click('mainBtn', on.main); click('standBtn', on.stand); click('guideBtn', on.guide);
     click('tipBtn', () => this.toggle('tipPanel')); click('undoBtn', on.undo);
-    const setCall=()=>on.call(+$('callBall').value, $('callPocket').value==='' ? null : +$('callPocket').value);
-    $('callBall').addEventListener('change',setCall); $('callPocket').addEventListener('change',setCall);
+    this.pocketButtons = POCKET_NAMES.map((name, id) => {
+      const button=document.createElement('button');
+      button.type='button'; button.className='pocketTarget';
+      button.setAttribute('aria-label','Select '+name+' pocket'); button.title=name;
+      button.addEventListener('click',()=>{button.blur();on.call(id);});
+      $('pocketTargets').append(button);
+      return button;
+    });
+    click('pocketView', on.pocketView);
     click('tipReset', () => on.tip(0, 0));
     for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => this.closePops());
     $('elev').addEventListener('input', (e) => on.elev(+e.target.value));
@@ -42,26 +49,32 @@ export class Hud {
     const playing = g.phase !== 'menu', down = g.phase === 'down', pick = ['stand', 'place', 'down'].includes(g.phase);
     $('bar').hidden = $('deck').hidden = !playing || g.phase === 'over';
     $('bar').hidden = !playing;
-    $('tools').hidden = $('power').hidden = $('fine').hidden = !down;
+    $('tools').hidden = $('power').hidden = $('fine').hidden = !down || !!g.pocketOverview;
+    $('deck').classList.toggle('pocketOverview',!!g.pocketOverview);
     if (!pick) this.closePops();
-    $('callPanel').hidden = !playing || !g.canCall || !pick || g.phase==='place';
+    const callVisible=playing && g.canCall && pick && g.phase!=='place';
+    $('pocketTargets').hidden=$('pocketPrompt').hidden=!callVisible;
     $('matchInfo').hidden = !playing || !g.versus;
     if (!playing) return;
     if(g.versus){
       const groups=g.game.groups.map((group,i)=>'P'+(i+1)+' '+(group||'open')).join(' · ');
       $('matchInfo').textContent=('Player '+(g.game.player+1)+' to shoot')+' · '+groups;
-      if(!$('callPanel').hidden){
-        const ids=legalBalls(g.game,g.onTable()), key=ids.join(',');
-        if(this.callKey!==key){this.callKey=key;$('callBall').replaceChildren(new Option('Choose ball',''), ...ids.map(id=>new Option(id+' ball',id)));}
-        if(!$('callPocket').options.length)$('callPocket').replaceChildren(new Option('Choose pocket',''), ...POCKET_NAMES.map((name,i)=>new Option(name,i)));
-        $('callBall').value=g.call?.ball||'';$('callPocket').value=g.call?.pocket??'';
+      if(callVisible){
+        $('pocketStatus').textContent=g.call ? 'Pocket: '+POCKET_NAMES[g.call.pocket] : 'Tap a pocket on the table';
+        $('pocketView').textContent=g.pocketOverview ? 'Back to shot' : 'View all pockets';
+        for(const t of g.stage.pocketTargets()){
+          const b=this.pocketButtons[t.id], selected=g.call?.pocket===t.id;
+          b.hidden=!t.visible; b.style.left=t.x+'px'; b.style.top=t.y+'px';
+          b.style.setProperty('--target-size',t.size+'px');
+          b.setAttribute('aria-pressed',String(selected));
+        }
       }
     }
     const table = g.onTable(), n = g.game.shots;
     $('shots').textContent = `${n} ${n === 1 ? 'shot' : 'shots'}`; $('left').textContent = `${table.length} left`;
     const main = $('mainBtn'), stand = $('standBtn'), undo = $('undoBtn');
     const label = { place: 'Place ball', stand: 'Line up shot', down: 'Shoot', stroke: '…', roll: 'Skip ahead' }[g.phase] || '';
-    main.textContent = label; main.hidden = !label || (down && this.pull); main.disabled = !g.myTurn && g.phase !== 'roll' || g.phase === 'stroke' || (g.phase === 'place' && !g.placeOk) || (down && !g.limits.possible);
+    main.textContent = label; main.hidden = !label || (down && this.pull); main.disabled = !g.myTurn && g.phase !== 'roll' || g.phase === 'stroke' || (g.phase === 'place' && !g.placeOk) || (down && (!g.limits.possible || (g.versus && !validCall(g.game,g.onTable(),g.call)))) || !!g.pocketOverview;
     stand.hidden = !(down || g.phase === 'stand' && (!g.versus || g.game.hand));
     stand.textContent = down ? 'Stand up' : 'Move ball';
     undo.hidden = g.versus || !(g.phase === 'stand' && g.undo);

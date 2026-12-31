@@ -1,4 +1,4 @@
-// Two-player 8-ball. The break is uncalled; subsequent shots require a legal ball and pocket.
+// Two-player 8-ball. The break is uncalled; subsequent shots require a selected pocket.
 export const groupOf = id => id >= 1 && id <= 7 ? 'solids' : id >= 9 && id <= 15 ? 'stripes' : null;
 const opposite = group => group === 'solids' ? 'stripes' : 'solids';
 export const newMatch = (player = 0) => ({ mode: 'versus', broken: false, shots: 0, scratches: 0, hand: 'head', player, groups: [null, null], fouls: [0, 0], playerShots: [0, 0], winner: null });
@@ -10,7 +10,7 @@ export function legalBalls(g, onTable) {
   return balls.length ? balls : onTable.filter(id => id === 8);
 }
 export function validCall(g, onTable, call) {
-  return !g.broken || !!call && legalBalls(g, onTable).includes(call.ball) && Number.isInteger(call.pocket) && call.pocket >= 0 && call.pocket < 6;
+  return !g.broken || !!call && legalBalls(g, onTable).length > 0 && Number.isInteger(call.pocket) && call.pocket >= 0 && call.pocket < 6;
 }
 export function afterVersusShot(prev, o, beforeTable, call, strict = true) {
   const p = prev.player, next = 1 - p;
@@ -29,17 +29,18 @@ export function afterVersusShot(prev, o, beforeTable, call, strict = true) {
   }
   const legal = legalBalls(prev, beforeTable), called = validCall(prev, beforeTable, call);
   const firstLegal = prev.groups[p] ? legal.includes(o.firstHit) : o.firstHit !== null && (groupOf(o.firstHit) !== null || legal.includes(8) && o.firstHit === 8);
-  const made = called && o.pocketed.some(b => b.id === call.ball && b.pocket === call.pocket);
+  const eligible = o.pocketed.filter(b => legal.includes(b.id));
+  const made = called && eligible.find(b => b.pocket === call.pocket);
   let why = scratch ? 'Scratch' : o.off.length ? 'Ball off table' : !called ? 'Invalid call' : !firstLegal ? 'Wrong first contact' : !o.railAfterHit && !o.pocketed.length ? 'No rail or pocket after contact' : null;
-  if (!why && strict && !made && o.pocketed.some(b => b.id === call.ball)) why = 'Called ball entered the wrong pocket';
+  if (!why && strict && !made && eligible.length) why = 'Ball entered the wrong pocket';
   if (eightDown || eightOff) {
-    const win = eightDown && !why && made && call.ball === 8 && legal.includes(8);
+    const win = eightDown && !why && made && made.id === 8 && legal.includes(8);
     g.winner = win ? p : next; if(!win)g.fouls[p]++;
     return {game:g, text: win ? 'Legal 8-ball' : 'Illegal 8-ball', bad: !win, respot};
   }
   if (why) return foul(why);
   if (made) {
-    if (!g.groups[p]) { g.groups[p] = groupOf(call.ball); if (g.groups[p]) g.groups[next] = opposite(g.groups[p]); }
+    if (!g.groups[p]) { g.groups[p] = groupOf(made.id); if (g.groups[p]) g.groups[next] = opposite(g.groups[p]); }
     return { game:g, text: 'Called shot made. Player ' + (p + 1) + ' continues.', bad:false, respot };
   }
   g.player = next;

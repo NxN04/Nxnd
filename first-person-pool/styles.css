@@ -67,6 +67,16 @@ h1{margin:0 0 10px;font-size:clamp(32px,8.5vw,46px);line-height:1;font-weight:70
 @media(max-height:520px){#powerTrack{height:34vh}#tools,#power{bottom:14px}#deck{max-width:calc(100% - 240px)}#fine{height:36px}.pop{bottom:8px;z-index:4}#tipPanel{max-width:420px}#pad{flex-basis:38%}h1{font-size:28px}.inner{padding:12px 16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 #matchInfo{display:block;padding:2px 10px;color:var(--ivory);white-space:normal;font-weight:700}
-#callPanel{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
-#callPanel label{display:block;font-size:13px;color:var(--dim)}
-#callPanel select{width:100%;display:block;background:var(--wood);border:1px solid var(--line);border-radius:7px;color:var(--ivory);padding:7px;font:inherit;min-height:36px}
+
+/* Clickable targets follow the real 3D pocket mouths as the camera moves. */
+#pocketTargets{position:fixed;inset:0;pointer-events:none}
+.pocketTarget{position:absolute;transform:translate(-50%,-50%);width:max(44px,var(--target-size));height:max(44px,var(--target-size));min-height:0;padding:0;border:0;background:transparent;border-radius:50%;pointer-events:auto;touch-action:manipulation}
+.pocketTarget::after{content:"";position:absolute;inset:6px;border:2px solid rgba(244,236,216,.75);border-radius:50%;box-shadow:0 0 0 2px #0007;pointer-events:none}
+.pocketTarget:hover{background:rgba(255,255,255,.08)}
+.pocketTarget:active{transform:translate(-50%,-50%)}
+.pocketTarget[aria-pressed=true]::after{border-color:#ffd15a;box-shadow:0 0 0 3px rgba(255,209,90,.24),0 0 14px rgba(255,209,90,.55)}
+#pocketPrompt{display:flex;align-items:center;justify-content:center;gap:8px;pointer-events:none}
+#pocketStatus{font-size:14px;color:var(--ivory);text-shadow:0 1px 4px #000,0 1px 8px #000;background:var(--panel);padding:3px 8px;border-radius:6px}
+#deck #pocketView{font-size:13px;min-height:28px;padding:2px 8px;pointer-events:auto}
+
+#deck.pocketOverview .row{display:none}

@@ -35,7 +35,7 @@ export class Game {
       menu: () => this.pause(), main: () => this.main(), stand: () => this.standBtn(), guide: () => this.cycleGuide(),
       undo: () => this.takeBack(), tip: (a, b) => this.setTip(a, b), elev: (d) => { this.shot.elevUser = d * Math.PI / 180; this.touch(true); },
       power: (p, first) => this.dragPower(p, first), powerEnd: (ok) => this.releasePower(ok), fine: (px) => this.turn(-px * 0.000204),
-      resume: () => this.resume(), start: (mode) => this.startMode(mode), call: (ball, pocket) => { this.call = {ball, pocket}; this.touch(); }, setting: (k, v) => this.setSetting(k, v)
+      resume: () => this.resume(), start: (mode) => this.startMode(mode), call: (pocket) => { if(this.canCall && ['stand','down'].includes(this.phase)) { this.call = {pocket}; this.pocketOverview = false; this.touch(); } }, pocketView: () => { this.pocketOverview = !this.pocketOverview; this.keys.clear(); this.hud.closePops(); this.touch(); }, setting: (k, v) => this.setSetting(k, v)
     });
     this.bindInput();
     for (const k of Object.keys(DEFAULTS)) this.applySetting(k);
@@ -89,14 +89,14 @@ export class Game {
     this.hud.toast(this.versus ? 'Player '+(this.game.player+1)+' breaks' : 'Your break', false, 2200); this.beginTurn();
   }
   beginTurn() {
-    this.call = null; this.shot.a = this.shot.b = 0; this.shot.elevUser = 0; this.before = null;
+    this.call = null; this.pocketOverview = false; this.shot.a = this.shot.b = 0; this.shot.elevUser = 0; this.before = null;
     if (this.settings.stroke === 'pull') this.shot.power = 0;
     this.stage.guide.hide();
     if (this.versus ? this.game.winner !== null : !this.onTable().length) return this.finish();
     if (this.game.hand || this.world.ball(0).state !== ON) this.pickUp(); else this.setPhase('stand');
     this.saveLocal(); this.touch(true);
   }
-  setPhase(p) { this.phase = p; this.touch(true); }
+  setPhase(p) { this.phase = p; if(!['stand','down'].includes(p)) this.pocketOverview=false; this.touch(true); }
   area() { return this.game.hand === 'head' || !this.game.broken ? 'head' : 'table'; }
   pickUp() {
     const c = this.world.ball(0), area = this.area();
@@ -148,6 +148,7 @@ export class Game {
 
   main() {
     this.sound.wake();
+    if (this.pocketOverview) return;
     if (!this.myTurn && this.phase !== 'roll') return;
     if (this.phase === 'place') { if (this.placeOk) { this.setPhase('stand'); } }
     else if (this.phase === 'stand') this.getDown();
@@ -162,10 +163,11 @@ export class Game {
   standUp() { this.hud.closePops(); this.st.th = bearingBehind(this.world.ball(0), this.shot.aim); this.stage.guide.hide(); this.setPhase('stand'); this.glide(0.7); }
 
   shoot() {
-    if (this.phase !== 'down' || !this.myTurn) return false;
+    if (this.phase !== 'down' || !this.myTurn || this.pocketOverview) return false;
     this.updateLimits();
     if (!this.limits.possible) { this.hud.toast('No room for the cue. Try another angle.'); return false; }
-    if(this.versus && !validCall(this.game,this.onTable(),this.call)){this.hud.toast('Call your ball and pocket first',true);return false;}
+    if(this.versus && !validCall(this.game,this.onTable(),this.call)){this.hud.toast('Tap the pocket you want to use',true);return false;}
+    this.pocketOverview=false;
     return this.startStroke();
   }
   startStroke() {
@@ -253,7 +255,7 @@ export class Game {
     this.tick(dt);
   }
   tick(dt) {
-    if (this.phase !== 'menu') this.keyInput(dt);
+    if (this.phase !== 'menu' && !this.pocketOverview) this.keyInput(dt);
     if (this.stroke) { this.strokeStep(dt); this.dirty = true; }
     if (this.phase === 'roll') {
       this.dirty = true;
@@ -281,7 +283,11 @@ export class Game {
     if (this.stroke) s.poseCue(this.struckFrom, this.fired, this.pose, { gap: this.stroke.gap ?? 0.012, lift: this.stroke.lift || 0, left: this.settings.left });
     else if (this.phase === 'down') s.poseCue(c, this.shot, this.pose, { gap: this.pullGap(), left: this.settings.left });
     s.placeRing.visible = this.phase === 'place'; if (s.placeRing.visible) { s.placeRing.position.set(c.x, 0.0026, -c.y); s.placeRing.material.color.set(this.placeOk ? '#ffffff' : '#ff5a44'); }
-    s.render(this.view.eye, this.view.look);
+    if(this.pocketOverview && this.canCall && ['stand','down'].includes(this.phase)) {
+      const f=Math.tan(s.camera.fov*Math.PI/360), a=s.camera.aspect;
+      const h=Math.max((TABLE.L+0.48)/(2*f*a),(TABLE.W+0.72)/(2*f))*1.15;
+      s.showRig(false); s.render([0,-0.001,h],[0,0,0]);
+    } else s.render(this.view.eye, this.view.look);
   }
   measure(dt) { // in Auto, step the graphics down if this device cannot keep up
     if (this.settings.quality !== 'auto' || this.idle) { this.idle = false; return; }
@@ -296,7 +302,7 @@ export class Game {
     const c = this.canvas, pts = new Map(); let moved = 0, ball = false, pinch = 0;
     const ndc = (e) => [(e.clientX / c.clientWidth) * 2 - 1, 1 - (e.clientY / c.clientHeight) * 2];
     c.addEventListener('pointerdown', (e) => {
-      this.sound.wake(); if (this.phase === 'menu') return;
+      this.sound.wake(); if (this.phase === 'menu' || this.pocketOverview) return;
       c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) moved = 0; else moved = 99;
       if (this.phase === 'place' && pts.size === 1) { const q = this.world.ball(0), p = this.stage.pick(...ndc(e)); ball = !!p && Math.hypot(p.x - q.x, p.y - q.y) < 0.16; if (ball) this.grab = [q.x - p.x, q.y - p.y]; }
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); ball = false; }
@@ -316,7 +322,7 @@ export class Game {
     const up = (e) => { if (pts.delete(e.pointerId)) ball = false; };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     c.addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('wheel', (e) => { if (this.phase === 'menu' || e.target.closest?.('.sheet,.pop')) return; const d = Math.sign(e.deltaY); if (this.phase === 'down' && this.settings.stroke === 'set') this.setPower(this.shot.power - d * 0.02); else this.zoom(d * 0.05); }, { passive: true });
+    addEventListener('wheel', (e) => { if (this.phase === 'menu' || this.pocketOverview || e.target.closest?.('.sheet,.pop')) return; const d = Math.sign(e.deltaY); if (this.phase === 'down' && this.settings.stroke === 'set') this.setPower(this.shot.power - d * 0.02); else this.zoom(d * 0.05); }, { passive: true });
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();

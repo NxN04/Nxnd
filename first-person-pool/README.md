@@ -69,7 +69,7 @@ Any ball, any order, any pocket. Every stroke is a shot; the best score is kept 
 
 ## Multiplayer
 
-Local 1v1 is available from Play. Both players share a device, alternating turns. The same physics engine is used for all modes. The casual 8-ball rules require calling a ball and pocket after the break. A clean miss passes the turn; pocketing the called ball in the wrong pocket, a scratch, wrong first contact, or no rail/pocket after contact is a foul. An illegal 8 loses the match. An 8 on the break is spotted. An illegal break is automatically reracked for the incoming player. These are intentionally simplified house rules, not a complete tournament WPA implementation.
+Local 1v1 is available from Play. Both players share a device, alternating turns. The same physics engine is used for all modes. The casual 8-ball rules require selecting a pocket by tapping its position on the 3D table after the break. A clean miss passes the turn; pocketing a legal ball only in a wrong pocket, a scratch, wrong first contact, or no rail/pocket after contact is a foul. An illegal 8 loses the match. An 8 on the break is spotted. An illegal break is automatically reracked for the incoming player. These are intentionally simplified house rules, not a complete tournament WPA implementation.
 
 The game runs entirely in the browser. No server or room codes are required for same-device multiplayer.
 

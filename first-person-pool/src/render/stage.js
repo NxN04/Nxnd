@@ -155,6 +155,17 @@ export class Stage {
     return { x: o.x + d.x * t, y: -(o.z + d.z * t), rayGap: (x, y, z) => this.ray.ray.distanceToPoint(new THREE.Vector3(x, z, -y)) };
   }
 
+  pocketTargets() {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return POCKETS.map(p => {
+      const v = new THREE.Vector3(p.x, TABLE.railZ, -p.y).project(this.camera);
+      const edge = new THREE.Vector3(p.x+p.r, TABLE.railZ, -p.y).project(this.camera);
+      return { id:p.id, x:rect.left+(v.x+1)*rect.width/2, y:rect.top+(1-v.y)*rect.height/2,
+        size:Math.max(34,Math.min(76,Math.hypot((edge.x-v.x)*rect.width,(edge.y-v.y)*rect.height))),
+        visible:v.z>=-1 && v.z<=1 && Math.abs(v.x)<1 && Math.abs(v.y)<1 };
+    });
+  }
+
   render(eye, look) {
     this.camera.position.set(eye[0], eye[2], -eye[1]); this.camera.lookAt(look[0], look[2], -look[1]);
     this.room.lamp.visible = eye[2] < 0.99 && !(Math.abs(eye[1]) < 0.5 && Math.abs(eye[0]) < 1.3 && eye[2] > 0.8);
