@@ -13,9 +13,14 @@
 
 <div id="pocketTargets" hidden aria-label="Select a table pocket"></div>
 <header id="bar" hidden>
-  <div class="plate"><span id="matchInfo" hidden></span><span id="score"><b id="shots"></b><span id="left"></span></span><span id="status" role="status" aria-live="polite" hidden></span></div>
+  <div class="plate"><span id="score"><b id="shots"></b><span id="left"></span></span><span id="status" role="status" aria-live="polite" hidden></span></div>
+  <div id="matchInfo" hidden aria-label="Multiplayer scoreboard">
+    <section class="playerScore" id="playerScore0"><div class="playerHead"><b>Player 1</b><span class="groupName"></span></div><div class="ballLine"></div></section>
+    <section class="playerScore" id="playerScore1"><div class="playerHead"><b>Player 2</b><span class="groupName"></span></div><div class="ballLine"></div></section>
+  </div>
   <button id="menuBtn" class="icon" aria-label="Pause and open the menu"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 </header>
+<div id="groupAnnouncement" role="status" aria-live="polite" hidden><strong></strong><span></span></div>
 
 <div id="tools" hidden>
   <button id="guideBtn" class="chip" aria-label="Shot prediction"><i></i><span>Guide off</span></button>

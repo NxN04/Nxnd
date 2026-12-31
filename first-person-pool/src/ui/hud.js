@@ -1,4 +1,6 @@
 // Everything drawn in HTML. Reads game state and reports what the player pressed.
+import { POCKETED, OFF } from '../physics/engine.js';
+import { ballColor } from '../render/textures.js';
 import { validCall } from '../rules/versus.js';
 import { POCKET_NAMES } from '../physics/table.js';
 import { CONTROLS, RULES, PHYSICS } from './pages.js';
@@ -55,10 +57,11 @@ export class Hud {
     const callVisible=playing && g.canCall && pick && g.phase!=='place';
     $('pocketTargets').hidden=$('pocketPrompt').hidden=!callVisible;
     $('matchInfo').hidden = !playing || !g.versus;
+    $('bar').classList.toggle('multiplayer',playing && g.versus);
+    if(!playing || !g.versus) $('groupAnnouncement').hidden=true;
     if (!playing) return;
     if(g.versus){
-      const groups=g.game.groups.map((group,i)=>'P'+(i+1)+' '+(group||'open')).join(' · ');
-      $('matchInfo').textContent=('Player '+(g.game.player+1)+' to shoot')+' · '+groups;
+      this.updateMatchScore(g);
       if(callVisible){
         $('pocketStatus').textContent=g.call ? 'Pocket: '+POCKET_NAMES[g.call.pocket] : 'Tap a pocket on the table';
         $('pocketView').textContent=g.pocketOverview ? 'Back to shot' : 'View all pockets';
@@ -79,6 +82,41 @@ export class Hud {
     stand.textContent = down ? 'Stand up' : 'Move ball';
     undo.hidden = g.versus || !(g.phase === 'stand' && g.undo);
     if (down) this.updateShot(g);
+  }
+
+  updateMatchScore(g) {
+    const remaining = new Set(g.world.balls.filter(b=>b.state!==POCKETED && b.state!==OFF).map(b=>b.id));
+    for(let i=0;i<2;i++) {
+      const panel=$('playerScore'+i), group=g.game.groups[i], active=g.game.player===i;
+      panel.classList.toggle('active',active);
+      panel.setAttribute('aria-label','Player '+(i+1)+(active?' to shoot':'')+(group?' — '+group:' — open table'));
+      const ids=group==='solids'?[1,2,3,4,5,6,7]:group==='stripes'?[9,10,11,12,13,14,15]:[];
+      const count=ids.filter(id=>remaining.has(id)).length;
+      panel.querySelector('.groupName').textContent=group?(group==='solids'?'Solids':'Stripes')+' · '+count:'Open table';
+      const line=panel.querySelector('.ballLine'), key=ids.join(',')+':'+ids.map(id=>Number(remaining.has(id))).join('')+':'+remaining.has(8);
+      if(line.dataset.key===key)continue;
+      line.dataset.key=key;
+      if(!ids.length){line.replaceChildren();continue;}
+      const ball=id=>{
+        const el=document.createElement('span');const live=remaining.has(id);
+        el.className='scoreBall'+(id>8?' striped':'')+(!live?' down':'');
+        el.style.setProperty('--ball-color',ballColor(id));
+        el.setAttribute('aria-label',id+' ball'+(live?' remaining':' potted'));
+        if(live){const n=document.createElement('i');n.textContent=id;el.append(n);}
+        return el;
+      };
+      if(!count&&remaining.has(8)){
+        const note=document.createElement('small');note.textContent='8-ball next';line.replaceChildren(ball(8),note);
+      } else line.replaceChildren(...ids.map(ball));
+    }
+  }
+
+  announceGroups(groups) {
+    const node=$('groupAnnouncement'), title=g=>g==='solids'?'Solids':'Stripes';
+    node.firstElementChild.textContent='Groups assigned';
+    node.lastElementChild.textContent='Player 1 · '+title(groups[0])+'   |   Player 2 · '+title(groups[1]);
+    clearTimeout(this.groupTimer);node.hidden=false;
+    this.groupTimer=setTimeout(()=>{node.hidden=true;},2500);
   }
 
   updateShot(g) {

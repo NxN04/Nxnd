@@ -207,6 +207,7 @@ export class Game {
     const r = this.versus ? afterVersusShot(b.game,o,b.world.balls.filter(x=>x.id&&x.state===ON).map(x=>x.id),b.call) : afterShot(b.game, o, this.onTable().length); this.game = r.game;
     for (const id of r.respot) { spotBall(this.world.balls, id); this.stage.slots.delete(id); }
     if (r.text) this.hud.toast(r.text, r.bad, 2800);
+    if(this.versus && !b.game.groups[0] && this.game.groups[0]) this.hud.announceGroups(this.game.groups);
     if(r.rerack){ const state={...this.game,broken:false,hand:'head'};this.newRack('versus',state.player);this.game=state;this.beginTurn();return;}
     this.beginTurn();
   }

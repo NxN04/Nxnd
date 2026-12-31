@@ -80,3 +80,24 @@ h1{margin:0 0 10px;font-size:clamp(32px,8.5vw,46px);line-height:1;font-weight:70
 #deck #pocketView{font-size:13px;min-height:28px;padding:2px 8px;pointer-events:auto}
 
 #deck.pocketOverview .row{display:none}
+
+/* Multiplayer score strip, using the same wood and ivory palette as the game. */
+#bar.multiplayer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:3px 8px}
+#bar.multiplayer #matchInfo{grid-column:1;grid-row:1;display:flex;gap:6px;justify-content:center;max-width:620px;width:100%;justify-self:center;padding:0;white-space:normal}
+#bar.multiplayer .icon{grid-column:2;grid-row:1;justify-self:end}
+#bar.multiplayer .plate{grid-column:1/-1;grid-row:2;justify-self:start;max-width:100%;font-size:13px;line-height:22px}
+.playerScore{flex:1 1 0;min-width:0;padding:5px 7px;background:rgba(28,17,12,.78);border:1px solid var(--line);border-radius:9px;box-shadow:0 2px 8px #0003}
+.playerScore.active{border-color:var(--chalk);box-shadow:inset 0 2px var(--chalk),0 2px 8px #0003}
+.playerHead{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:clamp(11px,2.6vw,15px);line-height:1.1;white-space:nowrap}
+.playerHead b{font-weight:700}.playerHead .groupName{color:var(--dim);font-weight:500}
+.playerScore.active .playerHead b::before{content:"";display:inline-block;width:6px;height:6px;background:var(--chalk);border-radius:50%;margin-right:5px;vertical-align:2px}
+.ballLine{display:flex;gap:clamp(2px,.6vw,5px);align-items:center;min-height:21px;margin-top:4px}
+.scoreBall{height:clamp(14px,3.3vw,26px);width:clamp(14px,3.3vw,26px);flex:none;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 33% 24%,#ffffff70,transparent 35%),var(--ball-color);border:1px solid #ffffff40;box-shadow:inset 0 -2px 3px #0006,0 1px 2px #0008}
+.scoreBall.striped{background:radial-gradient(circle at 33% 24%,#ffffff60,transparent 35%),linear-gradient(#eee6d5 0 25%,var(--ball-color) 25% 75%,#eee6d5 75%)}
+.scoreBall i{font-size:clamp(8px,1.6vw,12px);line-height:1;font-style:normal;font-weight:800;color:#171413;background:#f6eee0;border-radius:50%;width:66%;height:66%;display:grid;place-items:center}
+.scoreBall.down{background:#130b08;border-color:#80695155;box-shadow:inset 0 1px 3px #0008}
+.ballLine small{font-size:12px}
+#groupAnnouncement{position:fixed;top:38%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:94vw;text-align:center;color:var(--ivory);background:rgba(28,17,12,.9);border:1px solid var(--line);border-left:3px solid var(--chalk);border-radius:10px;padding:12px 18px;pointer-events:none;z-index:2;box-shadow:0 8px 28px #0005}
+#groupAnnouncement strong{display:block;font-size:clamp(20px,5vw,32px);line-height:1.1}
+#groupAnnouncement span{display:block;font-size:clamp(13px,3vw,18px);color:var(--dim);margin-top:5px}
+@media(max-width:390px){.playerScore{padding:4px}.playerHead{font-size:10px}.ballLine{gap:2px}.scoreBall{width:14px;height:14px}.playerScore.active .playerHead b::before{margin-right:3px}}
