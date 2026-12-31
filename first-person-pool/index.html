@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>First-person pool</title>
+<meta name="claude:search" content="A first-person 3D pool game played from the shooter's side of the table. One player clears the table, hitting any ball in any order, with shots counted and a best score kept. You walk around the table, get down on the shot, choose where the tip strikes the cue ball, set power and cue elevation, and can switch on a predicted path. Dark wooden billiard room, blue cloth. Also known as a billiards or pool simulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="view" aria-label="Pool table seen from the player's position"></canvas>
+
+<header id="bar" hidden>
+  <div class="plate"><span id="score"><b id="shots"></b><span id="left"></span></span><span id="status" role="status" aria-live="polite" hidden></span></div>
+  <button id="menuBtn" class="icon" aria-label="Pause and open the menu"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+</header>
+
+<div id="tools" hidden>
+  <button id="guideBtn" class="chip" aria-label="Shot prediction"><i></i><span>Guide off</span></button>
+  <button id="tipBtn" class="cueball" aria-label="Choose where the tip strikes and the cue elevation"><i></i></button>
+  <small id="tipText"></small>
+</div>
+
+<div id="power" hidden>
+  <output id="powerOut"></output>
+  <div id="powerTrack" role="slider" tabindex="0" aria-label="Shot power" aria-valuemin="0" aria-valuemax="100"><i></i><b></b></div>
+  <small id="powerWord"></small>
+</div>
+
+<footer id="deck" hidden>
+  <div id="fine" role="slider" tabindex="0" aria-label="Fine aim"><i></i></div>
+  <div class="row">
+    <button id="standBtn">Stand up</button>
+    <button id="undoBtn">Take back</button>
+    <button id="mainBtn" class="go">Shoot</button>
+  </div>
+</footer>
+
+<section id="tipPanel" class="pop" hidden aria-label="Tip position and elevation">
+  <div id="pad" role="application" aria-label="Cue ball face. Drag the blue tip."><svg viewBox="-110 -110 220 220">
+    <circle r="100" fill="#f4ecd8"/><circle r="50" fill="none" stroke="#9c2a22" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <path d="M-100 0H100M0 -100V100" stroke="#bfb295"/><g id="dot"><circle r="22.7" fill="#2f6ea8"/><circle r="3" fill="#fff"/></g></svg></div>
+  <div class="side">
+    <strong id="tipName"></strong>
+    <label>Cue elevation <output id="elevOut"></output><input id="elev" type="range" min="0" max="60" step="0.5"></label>
+    <small id="elevNote"></small>
+    <div class="row"><button id="tipReset">Centre</button><button data-close>Done</button></div>
+  </div>
+</section>
+
+<section id="choice" class="sheet" hidden><h2></h2><p></p><div class="stack"></div></section>
+
+<section id="menu" class="sheet" aria-label="Menu">
+  <div class="inner">
+    <h1>First-person pool</h1>
+    <nav id="tabs"></nav>
+    <div id="page"></div>
+  </div>
+</section>
+<p id="fail" hidden>This game needs WebGL, which this browser has switched off or does not support.</p>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

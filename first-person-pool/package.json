@@ -1,0 +1,12 @@
+{
+  "name": "first-person-pool",
+  "version": "1.0.0",
+  "description": "First-person 3D pool in the browser. WPA 8-ball on a regulation 9-foot table.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node tools/serve.js",
+    "test": "node --test tests/physics.test.js tests/rules.test.js"
+  },
+  "engines": { "node": ">=18" }
+}
