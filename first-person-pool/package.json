@@ -1,7 +1,7 @@
 {
   "name": "first-person-pool",
   "version": "1.0.0",
-  "description": "First-person 3D pool: solo, local 1v1 and online 8-ball.",
+  "description": "First-person 3D pool: solo and same-device casual 8-ball.",
   "type": "module",
   "private": true,
   "scripts": {

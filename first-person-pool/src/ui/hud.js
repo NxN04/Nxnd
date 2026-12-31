@@ -49,7 +49,7 @@ export class Hud {
     if (!playing) return;
     if(g.versus){
       const groups=g.game.groups.map((group,i)=>'P'+(i+1)+' '+(group||'open')).join(' · ');
-      $('matchInfo').textContent=(g.room ? 'Room '+g.room.code+' · '+(!g.room.ready?'Waiting for friend':g.myTurn?'Your turn':'Opponent turn') : 'Player '+(g.game.player+1)+' to shoot')+' · '+groups;
+      $('matchInfo').textContent=('Player '+(g.game.player+1)+' to shoot')+' · '+groups;
       if(!$('callPanel').hidden){
         const ids=legalBalls(g.game,g.onTable()), key=ids.join(',');
         if(this.callKey!==key){this.callKey=key;$('callBall').replaceChildren(new Option('Choose ball',''), ...ids.map(id=>new Option(id+' ball',id)));}
@@ -93,7 +93,6 @@ export class Hud {
   }
   hideAsk() { $('choice').hidden = true; }
 
-  onlineError(message) { const el=$('onlineError');if(el)el.textContent=message; }
   showMenu(g) { $('menu').hidden = false; this.closePops(); this.drawMenu(g); }
   hideMenu() { $('menu').hidden = true; }
 
@@ -110,9 +109,7 @@ export class Hud {
       if (g.canResume) list.push(btn('go', 'Continue', 'Back to the table', this.on.resume));
       list.push(btn(g.canResume ? '' : 'go', 'Solo', 'Clear the table in as few shots as possible', ()=>this.on.start('solo')));
       list.push(btn('', 'Local 1v1', 'Two players on one device · 8-ball', ()=>this.on.start('versus')));
-      list.push(btn('', 'Create online room', 'Share a private room code with a friend', ()=>this.on.online('create')));
-      const join=document.createElement('div');join.className='join';join.innerHTML='<input id="roomCode" placeholder="8-character room code" maxlength="8" autocomplete="off" aria-label="Room code"><button>Join room</button><small id="onlineError" role="status"></small>';join.querySelector('button').onclick=()=>this.on.online('join',join.querySelector('input').value.trim());
-      const d = document.createElement('div'); d.className = 'play'; d.append(...list,join); p.replaceChildren(d);
+      const d = document.createElement('div'); d.className = 'play'; d.append(...list); p.replaceChildren(d);
     } else {
       const d = document.createElement('div'); d.className = 'set';
       const seg = (key, name, opts) => {

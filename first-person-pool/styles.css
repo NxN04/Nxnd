@@ -69,5 +69,4 @@ h1{margin:0 0 10px;font-size:clamp(32px,8.5vw,46px);line-height:1;font-weight:70
 #matchInfo{display:block;padding:2px 10px;color:var(--ivory);white-space:normal;font-weight:700}
 #callPanel{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 #callPanel label{display:block;font-size:13px;color:var(--dim)}
-#callPanel select,.join input{width:100%;display:block;background:var(--wood);border:1px solid var(--line);border-radius:7px;color:var(--ivory);padding:7px;font:inherit;min-height:36px}
-.join{display:grid;grid-template-columns:1fr auto;gap:6px}.join button{min-height:40px;font-size:14px}.join small{grid-column:1/-1;color:#ffb3a6}
+#callPanel select{width:100%;display:block;background:var(--wood);border:1px solid var(--line);border-radius:7px;color:var(--ivory);padding:7px;font:inherit;min-height:36px}

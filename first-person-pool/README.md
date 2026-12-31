@@ -71,6 +71,6 @@ Any ball, any order, any pocket. Every stroke is a shot; the best score is kept 
 
 Local 1v1 is available from Play. Both players share a device, alternating turns. The same physics engine is used for all modes. The casual 8-ball rules require calling a ball and pocket after the break. A clean miss passes the turn; pocketing the called ball in the wrong pocket, a scratch, wrong first contact, or no rail/pocket after contact is a foul. An illegal 8 loses the match. An 8 on the break is spotted. An illegal break is automatically reracked for the incoming player. These are intentionally simplified house rules, not a complete tournament WPA implementation.
 
-Online 1v1 uses room codes and a Cloudflare Durable Object. The room validates the active player, cue placement, selected ball and pocket, and shot parameters, then simulates each shot on the server using the same physics engine. Opponents receive the authoritative result and replay the stroke. Room codes are temporary private invitations; there is no account system or reconnect support yet.
+The game runs entirely in the browser. No server or room codes are required for same-device multiplayer.
 
-To deploy online mode, run `npm run build`, then deploy the Worker with Wrangler using `wrangler.toml` (the Worker requires the Durable Object binding and migration). A static-only host supports solo and local 1v1 but cannot create online rooms. The original local server can still run solo and local modes with `npm start`.
+To deploy, run `npm run build`, then upload the files in `public/` as Cloudflare Worker static assets.
