@@ -20,7 +20,8 @@ export const RULES = `
 <li>Every stroke counts as one shot. Fewer shots is a better score, and your best is kept in this browser.</li>
 <li>If the cue ball drops or leaves the table, put it back anywhere.</li>
 <li>If another ball leaves the table, it goes back on the foot spot.</li>
-<li>Take back returns the last shot's balls, but the shot still counts. You can also move the cue ball whenever you are standing.</li></ul>`;
+<li>Take back returns the last shot's balls, but the shot still counts. You can also move the cue ball whenever you are standing in solo.</li></ul>
+<h3>Casual 8-ball · 1v1</h3><ul><li>The break is uncalled. Pocket a ball or drive four object balls to rails; an illegal break is reracked for the opponent.</li><li>After the break, call a numbered ball and one of six pockets. The first successful call assigns solids and stripes. Hit your own group first; on an open table hit either group, not the 8.</li><li>A clean miss ends your turn. Making the called ball in the wrong pocket, scratching, hitting the wrong group first, or failing to reach a rail or pocket after contact gives the opponent ball in hand.</li><li>Clear your group before calling the 8; pocket it legally to win. An early, wrong-pocket or foul 8 loses the match. The 8 is spotted on the break.</li><li>Local: pass the device between turns. Online: create a room and share its code; the first player breaks.</li></ul>`;
 
 export const PHYSICS = `
 <h3>What is simulated</h3><p>Each ball is a solid sphere (57.15 mm, 170 g) with its own velocity and spin in three dimensions. The simulation runs in fixed steps of 1/1000 s and finds each collision at its exact moment, so the frame rate cannot change a shot.</p><ul>

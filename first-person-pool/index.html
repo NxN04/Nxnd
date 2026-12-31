@@ -12,7 +12,7 @@
 <canvas id="view" aria-label="Pool table seen from the player's position"></canvas>
 
 <header id="bar" hidden>
-  <div class="plate"><span id="score"><b id="shots"></b><span id="left"></span></span><span id="status" role="status" aria-live="polite" hidden></span></div>
+  <div class="plate"><span id="matchInfo" hidden></span><span id="score"><b id="shots"></b><span id="left"></span></span><span id="status" role="status" aria-live="polite" hidden></span></div>
   <button id="menuBtn" class="icon" aria-label="Pause and open the menu"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 </header>
 
@@ -29,6 +29,7 @@
 </div>
 
 <footer id="deck" hidden>
+  <div id="callPanel" hidden><label>Call ball <select id="callBall" aria-label="Called ball"></select></label><label>Call pocket <select id="callPocket" aria-label="Called pocket"></select></label></div>
   <div id="fine" role="slider" tabindex="0" aria-label="Fine aim"><i></i></div>
   <div class="row">
     <button id="standBtn">Stand up</button>

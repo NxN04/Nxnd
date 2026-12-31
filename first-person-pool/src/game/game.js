@@ -5,6 +5,8 @@ import { strike, clampTip, minElevation, maxCueSpeed, needsRest, powerToSpeed, L
 import { rackEightBall, canPlaceCue, findCueSpot, spotBall } from '../physics/rack.js';
 import { predict } from '../physics/predict.js';
 import { newGame, afterShot } from '../rules/solo.js';
+import { newMatch, validCall, afterVersusShot } from '../rules/versus.js';
+import { OnlineRoom } from './online.js';
 import { readOutcome } from '../rules/outcome.js';
 import { Stage } from '../render/stage.js';
 import { Hud } from '../ui/hud.js';
@@ -25,7 +27,7 @@ export class Game {
     this.stage = new Stage(canvas); this.sound = new Sound();
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)');
     this.phase = 'menu'; this.best = store.get('-best'); this.seed = (Date.now() % 1e9) | 0;
-    this.game = newGame(); this.world = new World(rackEightBall(this.seed));
+    this.game = newGame(); this.call = null; this.room = null; this.world = new World(rackEightBall(this.seed));
     this.shot = { aim: 0, a: 0, b: 0, power: 0.45, elevUser: 0, elev: 0.03, speed: 1 };
     this.limits = { possible: true, min: 0, elev: 0, speed: 1, rest: false, by: null };
     this.st = { th: Math.PI - 0.5, away: 0.75, height: 0.88 }; this.rise = 0.62;
@@ -34,7 +36,7 @@ export class Game {
       menu: () => this.pause(), main: () => this.main(), stand: () => this.standBtn(), guide: () => this.cycleGuide(),
       undo: () => this.takeBack(), tip: (a, b) => this.setTip(a, b), elev: (d) => { this.shot.elevUser = d * Math.PI / 180; this.touch(true); },
       power: (p, first) => this.dragPower(p, first), powerEnd: (ok) => this.releasePower(ok), fine: (px) => this.turn(-px * 0.000204),
-      resume: () => this.resume(), start: () => { this.hud.hideMenu(); this.canResume = true; this.paused = null; this.newRack(); }, setting: (k, v) => this.setSetting(k, v)
+      resume: () => this.resume(), start: (mode) => this.startMode(mode), online: (action, code) => this.openOnline(action, code), call: (ball, pocket) => { this.call = {ball, pocket}; this.touch(); }, setting: (k, v) => this.setSetting(k, v)
     });
     this.bindInput();
     for (const k of Object.keys(DEFAULTS)) this.applySetting(k);
@@ -42,7 +44,7 @@ export class Game {
 
   // ---------- start, save, settings ----------
   boot(saved) {
-    const s = saved || store.get('-solo');
+    const s = saved || store.get('-solo') || store.get('-versus');
     if (s && Array.isArray(s.balls) && s.balls.length === 16 && s.game) {
       try { this.load(s); this.canResume = true; } catch { this.world = new World(rackEightBall(this.seed)); this.game = newGame(); }
     }
@@ -56,7 +58,7 @@ export class Game {
     return { v: 2, seed: this.seed, game: src.game, balls: src.world.balls.map((b) => ({ ...b })), aim: this.shot.aim };
   }
   load(s) {
-    this.seed = s.seed; this.game = { ...newGame(), ...s.game };
+    this.seed = s.seed; this.game = { ...(s.game.mode === 'versus' ? newMatch() : newGame()), ...s.game };
     this.world = new World(s.balls.map((b) => ({ ...makeBall(b.id, 0, 0), ...b }))); this.shot.aim = s.aim || 0;
   }
   setSetting(k, v) { this.settings[k] = v; store.set('-settings', this.settings); this.applySetting(k); this.touch(true); }
@@ -73,22 +75,64 @@ export class Game {
   touch(shot = false) { this.dirty = true; if (shot) this.stale = true; }
 
   // ---------- game flow ----------
-  newRack() {
+  get versus() { return this.game.mode === 'versus'; }
+  get myTurn() { return !this.room || this.room.ready && this.game.player === this.room.player && !this.onlineBusy && this.game.winner === null; }
+  get canCall() { return this.versus && this.game.broken && this.myTurn; }
+  saveLocal() { if (!this.room) store.set(this.versus ? '-versus' : '-solo', this.save()); }
+  startMode(mode) {
+    this.leaveOnline(); this.hud.hideMenu(); this.canResume = true; this.paused = null;
+    this.newRack(mode);
+  }
+  leaveOnline() { clearInterval(this.roomTimer); this.room = null; this.onlineBusy = false; this.onlineResult = null; }
+  async openOnline(action, code) {
+    if (this.connecting) return; this.connecting = true;
+    try {
+      const room = await (action === 'create' ? OnlineRoom.create() : OnlineRoom.join(code));
+      this.leaveOnline(); this.room = room; this.paused = null; this.canResume = true;
+      this.hud.hideMenu(); this.applyOnline(room);
+      this.roomTimer = setInterval(() => this.pollRoom(), 1200);
+    } catch(e) { this.hud.onlineError(e.message); } finally { this.connecting = false; }
+  }
+  async pollRoom() {
+    const room=this.room;
+    if (!room || this.onlineBusy || ['stroke','roll','menu','over'].includes(this.phase) || this.polling) return;
+    this.polling=true;
+    try { const data=await room.state(); if(this.room!==room)return;
+      room.ready=data.ready;
+      if(data.revision>room.revision) {
+        if(data.last && data.revision===room.revision+1 && data.last.player!==room.player && this.phase!=='menu'){
+          this.world=new World(data.last.initial.map(b=>({...makeBall(b.id,0,0),...b})));
+          this.shot={...this.shot,...data.last.shot}; this.updateLimits(); this.onlineResult=data; this.startStroke();
+        } else this.applyOnline(data);
+      } else if(this.phase==='waiting' && this.myTurn) this.beginTurn(); else this.touch();
+    } catch(e) { this.hud.toast(e.message,true); } finally { this.polling=false; }
+  }
+  applyOnline(data) {
+    if(!this.room)return;
+    this.room.revision=data.revision; this.room.ready=data.ready;
+    this.seed=data.seed; this.game=data.game; this.world=new World(data.balls.map(b=>({...makeBall(b.id,0,0),...b})));
+    this.stage.resetSlots(); this.before=this.undo=null; this.stroke=null; this.onlineResult=null; this.onlineBusy=false;
+    this.walkTo(bearingBehind(this.world.ball(0),this.shot.aim));
+    if(data.last?.text) this.hud.toast(data.last.text,data.last.bad);
+    if(this.game.winner!==null) return this.finish();
+    if(this.myTurn) this.beginTurn(); else {this.call=null; this.setPhase('waiting');}
+  }
+  newRack(mode = this.versus ? 'versus' : 'solo', player = 0) {
     this.seed = (this.seed * 48271 + 11) % 2147483647;
-    this.world = new World(rackEightBall(this.seed)); this.game = newGame(); this.stage.resetSlots(); this.before = this.undo = null;
+    this.world = new World(rackEightBall(this.seed)); this.game = mode === 'versus' ? newMatch(player) : newGame(); this.stage.resetSlots(); this.before = this.undo = null;
     this.hud.hideAsk(); this.shot.aim = 0; this.st.away = 0.7; this.walkTo(Math.PI - 0.35);
-    this.hud.toast('Your break', false, 2200); this.beginTurn();
+    this.hud.toast(this.versus ? 'Player '+(this.game.player+1)+' breaks' : 'Your break', false, 2200); this.beginTurn();
   }
   beginTurn() {
-    this.shot.a = this.shot.b = 0; this.shot.elevUser = 0; this.before = null;
+    this.call = null; this.shot.a = this.shot.b = 0; this.shot.elevUser = 0; this.before = null;
     if (this.settings.stroke === 'pull') this.shot.power = 0;
     this.stage.guide.hide();
-    if (!this.onTable().length) return this.finish();
+    if (this.versus ? this.game.winner !== null : !this.onTable().length) return this.finish();
     if (this.game.hand || this.world.ball(0).state !== ON) this.pickUp(); else this.setPhase('stand');
-    store.set('-solo', this.save()); this.touch(true);
+    this.saveLocal(); this.touch(true);
   }
   setPhase(p) { this.phase = p; this.touch(true); }
-  area() { return !this.game.broken ? 'head' : 'table'; }
+  area() { return this.game.hand === 'head' || !this.game.broken ? 'head' : 'table'; }
   pickUp() {
     const c = this.world.ball(0), area = this.area();
     if (c.state !== ON || !canPlaceCue(this.world.balls, c.x, c.y, area)) { const s = findCueSpot(this.world.balls, area); Object.assign(c, makeBall(0, s.x, s.y)); }
@@ -96,6 +140,13 @@ export class Game {
   }
   finish() {
     this.phase = 'over'; this.hud.toast(''); this.undo = null;
+    if(this.versus) {
+      if(!this.room) store.set('-versus',null);
+      this.canResume=false;
+      const winner=this.game.winner+1, online=!!this.room;
+      this.hud.ask('Player '+winner+' wins', '8-ball match complete.', [...(online?[]:[{id:'next',label:'New match'}]),{id:'menu',label:'Menu'}], id=>{if(id==='next')this.newRack('versus',1-this.game.winner);else{this.leaveOnline();this.phase='menu';this.hud.showMenu(this);}});
+      this.touch(); return;
+    }
     const n = this.game.shots, record = !this.best || n < this.best, old = this.best;
     if (record) { this.best = n; store.set('-best', n); }
     store.set('-solo', null); this.canResume = false;
@@ -103,11 +154,11 @@ export class Game {
       [{ id: 'next', label: 'Rack again' }, { id: 'menu', label: 'Menu' }], (id) => { if (id === 'next') this.newRack(); else { this.phase = 'menu'; this.hud.showMenu(this); } });
     this.touch();
   }
-  pause() { if (this.phase === 'menu') return; this.paused = this.phase; this.phase = 'menu'; this.hud.tab = 'Play'; this.canResume = true; this.hud.showMenu(this); this.touch(); }
+  pause() { if (this.phase === 'menu') return; if(this.onlineBusy || this.phase==='stroke'||this.phase==='roll')return; this.paused = this.phase; this.phase = 'menu'; this.hud.tab = 'Play'; this.canResume = true; this.hud.showMenu(this); this.touch(); }
   resume() {
     this.sound.wake(); this.hud.hideMenu();
     if (this.paused) { this.phase = this.paused; this.paused = null; this.touch(true); }
-    else { this.walkTo(bearingBehind(this.world.ball(0), this.shot.aim)); this.beginTurn(); }
+    else { this.walkTo(bearingBehind(this.world.ball(0), this.shot.aim)); if(this.myTurn)this.beginTurn();else this.setPhase('waiting'); }
   }
 
   // ---------- shot set-up ----------
@@ -132,12 +183,13 @@ export class Game {
 
   main() {
     this.sound.wake();
+    if (!this.myTurn && this.phase !== 'roll') return;
     if (this.phase === 'place') { if (this.placeOk) { this.setPhase('stand'); } }
     else if (this.phase === 'stand') this.getDown();
     else if (this.phase === 'down') this.shoot();
     else if (this.phase === 'roll') { this.skip = true; }
   }
-  standBtn() { if (this.phase === 'down') this.standUp(); else if (this.phase === 'stand') this.pickUp(); }
+  standBtn() { if (this.phase === 'down') this.standUp(); else if (this.phase === 'stand' && (!this.versus || this.game.hand)) this.pickUp(); }
   getDown() {
     const c = this.world.ball(0), p = standPose(this.st, c).eye;
     this.shot.aim = Math.atan2(c.y - p[1], c.x - p[0]); this.setPhase('down'); this.glide(0.75);
@@ -145,12 +197,24 @@ export class Game {
   standUp() { this.hud.closePops(); this.st.th = bearingBehind(this.world.ball(0), this.shot.aim); this.stage.guide.hide(); this.setPhase('stand'); this.glide(0.7); }
 
   shoot() {
-    if (this.phase !== 'down') return false;
+    if (this.phase !== 'down' || !this.myTurn) return false;
     this.updateLimits();
     if (!this.limits.possible) { this.hud.toast('No room for the cue. Try another angle.'); return false; }
+    if(this.versus && !validCall(this.game,this.onTable(),this.call)){this.hud.toast('Call your ball and pocket first',true);return false;}
+    if(this.room){
+      this.onlineBusy=true;this.touch();
+      const room=this.room, cb=this.world.ball(0);
+      room.shoot(room.revision,this.call,this.shot,{x:cb.x,y:cb.y}).then(data=>{
+        if(this.room!==room)return;this.onlineResult=data;this.shot={...this.shot,...data.last.shot};this.startStroke();
+      }).catch(e=>{this.onlineBusy=false;this.hud.toast(e.message,true);this.touch();});
+      return true;
+    }
+    return this.startStroke();
+  }
+  startStroke() {
     this.hud.closePops();
-    if (this.stale) this.refreshGuide(Infinity);
-    this.before = { world: this.world.clone(), game: { ...this.game }, aim: this.shot.aim };
+    if (this.stale && this.phase==='down') this.refreshGuide(Infinity);
+    this.before = { world: this.world.clone(), game: { ...this.game }, aim: this.shot.aim, call: this.call };
     const pull = Math.min(this.pose.bridge - 0.03, 0.05 + 0.2 * this.shot.power);
     this.stroke = { t: 0, pull, from: this.pullGap(), hit: false }; this.fired = { ...this.shot }; this.struckFrom = { ...this.world.ball(0) };
     this.setPhase('stroke');
@@ -178,16 +242,18 @@ export class Game {
 
   settled() {
     this.stroke = null; this.stage.guide.dim(false); this.stage.guide.hide();
+    if(this.onlineResult){this.applyOnline(this.onlineResult);return;}
     const o = readOutcome(this.world.events), b = this.before; this.lastOutcome = o;
     this.st.th = bearingBehind(this.struckFrom, this.fired.aim); this.st.away = 0.7; this.glide(0.9);
     this.undo = b;
-    const r = afterShot(b.game, o, this.onTable().length); this.game = r.game;
+    const r = this.versus ? afterVersusShot(b.game,o,b.world.balls.filter(x=>x.id&&x.state===ON).map(x=>x.id),b.call) : afterShot(b.game, o, this.onTable().length); this.game = r.game;
     for (const id of r.respot) { spotBall(this.world.balls, id); this.stage.slots.delete(id); }
     if (r.text) this.hud.toast(r.text, r.bad, 2800);
+    if(r.rerack){ const state={...this.game,broken:false,hand:'head'};this.newRack('versus',state.player);this.game=state;this.beginTurn();return;}
     this.beginTurn();
   }
   takeBack() {
-    if (!this.undo) return;
+    if (!this.undo || this.versus) return;
     this.world = this.undo.world; this.world.trackSpin = true; this.shot.aim = this.undo.aim; this.game = { ...this.game, hand: null, broken: this.undo.game.broken }; this.undo = null; // the shot still counts
     this.stage.resetSlots();
     this.walkTo(bearingBehind(this.world.ball(0), this.shot.aim)); this.beginTurn();
@@ -247,7 +313,7 @@ export class Game {
     }
     const intro = this.phase === 'menu' && !this.paused && !this.reduced.matches;
     if (intro) { this.st.th += dt * 0.05; this.dirty = true; }
-    if (this.phase === 'place' || this.phase === 'stand' || this.phase === 'down') this.hud.hint(this.phase === 'place' ? (this.placeOk ? 'Ball in hand. Drag the cue ball' : 'The cue ball cannot go there') : '');
+    if (this.phase === 'place' || this.phase === 'stand' || this.phase === 'down' || this.phase === 'waiting') this.hud.hint(this.phase === 'place' ? (this.placeOk ? 'Ball in hand. Drag the cue ball' : 'The cue ball cannot go there') : '');
     if (!this.dirty) { this.idle = true; return; }
     this.dirty = false;
     this.stepView(dt); this.draw(dt); this.hud.update(this); this.measure(dt);
@@ -299,6 +365,7 @@ export class Game {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (this.phase === 'menu') { if (k === 'escape' && this.paused) this.resume(); return; }
+      if (e.target.matches?.('input,select,textarea')) return;
       if (e.target.matches?.('button') && (k === ' ' || k === 'enter')) return;
       if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
       this.keys.add(k); this.shift = e.shiftKey; if (e.repeat) return;

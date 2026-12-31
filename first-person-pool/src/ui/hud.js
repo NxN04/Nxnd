@@ -1,4 +1,6 @@
 // Everything drawn in HTML. Reads game state and reports what the player pressed.
+import { legalBalls } from '../rules/versus.js';
+import { POCKET_NAMES } from '../physics/table.js';
 import { CONTROLS, RULES, PHYSICS } from './pages.js';
 
 const $ = (id) => document.getElementById(id);
@@ -9,6 +11,8 @@ export class Hud {
     const click = (id, fn) => $(id).addEventListener('click', (e) => { e.currentTarget.blur(); fn(); });
     click('menuBtn', on.menu); click('mainBtn', on.main); click('standBtn', on.stand); click('guideBtn', on.guide);
     click('tipBtn', () => this.toggle('tipPanel')); click('undoBtn', on.undo);
+    const setCall=()=>on.call(+$('callBall').value, $('callPocket').value==='' ? null : +$('callPocket').value);
+    $('callBall').addEventListener('change',setCall); $('callPocket').addEventListener('change',setCall);
     click('tipReset', () => on.tip(0, 0));
     for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => this.closePops());
     $('elev').addEventListener('input', (e) => on.elev(+e.target.value));
@@ -40,15 +44,27 @@ export class Hud {
     $('bar').hidden = !playing;
     $('tools').hidden = $('power').hidden = $('fine').hidden = !down;
     if (!pick) this.closePops();
+    $('callPanel').hidden = !playing || !g.canCall || !pick || g.phase==='place';
+    $('matchInfo').hidden = !playing || !g.versus;
     if (!playing) return;
+    if(g.versus){
+      const groups=g.game.groups.map((group,i)=>'P'+(i+1)+' '+(group||'open')).join(' · ');
+      $('matchInfo').textContent=(g.room ? 'Room '+g.room.code+' · '+(!g.room.ready?'Waiting for friend':g.myTurn?'Your turn':'Opponent turn') : 'Player '+(g.game.player+1)+' to shoot')+' · '+groups;
+      if(!$('callPanel').hidden){
+        const ids=legalBalls(g.game,g.onTable()), key=ids.join(',');
+        if(this.callKey!==key){this.callKey=key;$('callBall').replaceChildren(new Option('Choose ball',''), ...ids.map(id=>new Option(id+' ball',id)));}
+        if(!$('callPocket').options.length)$('callPocket').replaceChildren(new Option('Choose pocket',''), ...POCKET_NAMES.map((name,i)=>new Option(name,i)));
+        $('callBall').value=g.call?.ball||'';$('callPocket').value=g.call?.pocket??'';
+      }
+    }
     const table = g.onTable(), n = g.game.shots;
     $('shots').textContent = `${n} ${n === 1 ? 'shot' : 'shots'}`; $('left').textContent = `${table.length} left`;
     const main = $('mainBtn'), stand = $('standBtn'), undo = $('undoBtn');
     const label = { place: 'Place ball', stand: 'Line up shot', down: 'Shoot', stroke: '…', roll: 'Skip ahead' }[g.phase] || '';
-    main.textContent = label; main.hidden = !label || (down && this.pull); main.disabled = g.phase === 'stroke' || (g.phase === 'place' && !g.placeOk) || (down && !g.limits.possible);
-    stand.hidden = !(down || g.phase === 'stand');
+    main.textContent = label; main.hidden = !label || (down && this.pull); main.disabled = !g.myTurn && g.phase !== 'roll' || g.phase === 'stroke' || (g.phase === 'place' && !g.placeOk) || (down && !g.limits.possible);
+    stand.hidden = !(down || g.phase === 'stand' && (!g.versus || g.game.hand));
     stand.textContent = down ? 'Stand up' : 'Move ball';
-    undo.hidden = !(g.phase === 'stand' && g.undo);
+    undo.hidden = g.versus || !(g.phase === 'stand' && g.undo);
     if (down) this.updateShot(g);
   }
 
@@ -77,6 +93,7 @@ export class Hud {
   }
   hideAsk() { $('choice').hidden = true; }
 
+  onlineError(message) { const el=$('onlineError');if(el)el.textContent=message; }
   showMenu(g) { $('menu').hidden = false; this.closePops(); this.drawMenu(g); }
   hideMenu() { $('menu').hidden = true; }
 
@@ -91,8 +108,11 @@ export class Hud {
       const btn = (cls, t, s, fn) => { const b = document.createElement('button'); b.className = cls; b.innerHTML = `${t}<small>${s}</small>`; b.addEventListener('click', fn); return b; };
       const list = [];
       if (g.canResume) list.push(btn('go', 'Continue', 'Back to the table', this.on.resume));
-      list.push(btn(g.canResume ? '' : 'go', g.canResume ? 'New rack' : 'Play', 'Hit any ball in any order and clear the table', this.on.start));
-      const d = document.createElement('div'); d.className = 'play'; d.append(...list); p.replaceChildren(d);
+      list.push(btn(g.canResume ? '' : 'go', 'Solo', 'Clear the table in as few shots as possible', ()=>this.on.start('solo')));
+      list.push(btn('', 'Local 1v1', 'Two players on one device · 8-ball', ()=>this.on.start('versus')));
+      list.push(btn('', 'Create online room', 'Share a private room code with a friend', ()=>this.on.online('create')));
+      const join=document.createElement('div');join.className='join';join.innerHTML='<input id="roomCode" placeholder="8-character room code" maxlength="8" autocomplete="off" aria-label="Room code"><button>Join room</button><small id="onlineError" role="status"></small>';join.querySelector('button').onclick=()=>this.on.online('join',join.querySelector('input').value.trim());
+      const d = document.createElement('div'); d.className = 'play'; d.append(...list,join); p.replaceChildren(d);
     } else {
       const d = document.createElement('div'); d.className = 'set';
       const seg = (key, name, opts) => {
