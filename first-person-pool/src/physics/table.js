@@ -63,6 +63,7 @@ for (const c of CUSHIONS) {
 }
 
 export const inHole = (x, y) => {
-  for (const p of POCKETS) if ((x - p.x) ** 2 + (y - p.y) ** 2 < p.r * p.r) return p;
+  // Slightly forgiving capture zone; the rendered hole keeps its normal size.
+  for (const p of POCKETS) if ((x - p.x) ** 2 + (y - p.y) ** 2 < (p.r * (1 + POCKET.forgiveness)) ** 2) return p;
   return null;
 };

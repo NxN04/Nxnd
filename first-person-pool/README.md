@@ -62,7 +62,7 @@ Any ball, any order, any pocket. Every stroke is a shot; the best score is kept 
 
 - Cushions are instant impulses without rubber compression, so english off a cushion is approximate.
 - One clean tip contact per shot: no miscues or double hits. Tip offset stops at half a ball radius.
-- Even cloth, no nap or wear. Pocket lips are sharp circles.
+- Even cloth, no nap or wear. Pocket lips are sharp circles. A small casual-play allowance of 4% of pocket radius (2% of diameter, about 2.4 mm) applies to pocket capture and jaw clearance for both modes; straight cushions retain their normal collision geometry.
 - Break results have not been compared with footage or measurements of a real table.
 - A ball resting on the rail top counts as off the table.
 - Repeatability is exact in one browser. Different browsers may round some functions differently, so long shots could diverge.

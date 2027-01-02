@@ -13,8 +13,11 @@ export function buildTable() {
   const cushionCloth = cloth.clone();
   const wood = new THREE.MeshStandardMaterial({ map: woodTexture('#6b3a1f', '#1f0c05', 5), roughness: 0.32, envMapIntensity: 0.9 });
   wood.map.repeat.set(0.9, 3.4);
-  const metal = new THREE.MeshStandardMaterial({ color: '#4a3b2c', metalness: 0.85, roughness: 0.38 });
-  const leather = new THREE.MeshStandardMaterial({ color: '#1a100b', roughness: 0.8, side: THREE.DoubleSide, envMapIntensity: 0.3 });
+  const metal = new THREE.MeshStandardMaterial({ color: '#746353', metalness: 0.55, roughness: 0.46 });
+  const leather = new THREE.MeshStandardMaterial({ color: '#49443d', roughness: 0.86, side: THREE.DoubleSide, envMapIntensity: 0.4, emissive: '#38332d', emissiveIntensity: 0.35 });
+  const pocketFloor = new THREE.MeshStandardMaterial({ color: '#292724', roughness: 0.95, emissive: '#292724', emissiveIntensity: 0.18 });
+  // A muted leather lip catches the eye without a bright outline or extra lights.
+  const pocketLip = new THREE.MeshStandardMaterial({ color: '#8b7862', roughness: 0.72, emissive: '#625342', emissiveIntensity: 0.32 });
   const add = (geo, mat, { cast = false, receive = true } = {}) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; group.add(m); return m; };
 
   // Slate and cloth, with six real holes.
@@ -61,8 +64,8 @@ export function buildTable() {
     if (kx * sy < 0) flip(g);
     add(g.rotateX(-Math.PI / 2), metal, { cast: true });
     add(new THREE.CylinderGeometry(p.r, p.r * 0.93, 0.16, 36, 1, true).translate(p.x, -0.08, -p.y), leather);
-    add(new THREE.CircleGeometry(p.r, 24).rotateX(-Math.PI / 2).translate(p.x, -0.155, -p.y), leather);
-    add(new THREE.TorusGeometry(p.r + 0.001, 0.0022, 8, 44).rotateX(Math.PI / 2).translate(p.x, -0.0012, -p.y), leather);
+    add(new THREE.CircleGeometry(p.r, 24).rotateX(-Math.PI / 2).translate(p.x, -0.155, -p.y), pocketFloor);
+    add(new THREE.TorusGeometry(p.r + 0.001, p.corner ? 0.0022 : 0.003, 8, 44).rotateX(Math.PI / 2).translate(p.x, -0.0012, -p.y), pocketLip);
   }
 
   // Sights: inlaid diamonds at every eighth of the length and quarter of the width.

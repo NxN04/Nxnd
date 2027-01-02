@@ -24,6 +24,7 @@ export const POCKET = {
   cornerCut: 38 * Math.PI / 180,      // 142 degree facing
   sideCut: 76 * Math.PI / 180,        // 104 degree facing
   r: 2.4 * IN,
+  forgiveness: 0.04,                 // 4% of hole radius (2% of diameter), about 2.4 mm
   cornerShelf: 1.4 * IN,
   sideShelf: 0.19 * IN
 };

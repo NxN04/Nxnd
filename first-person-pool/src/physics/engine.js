@@ -3,7 +3,7 @@
 // Each fixed step applies cloth friction exactly, then moves the balls and resolves every
 // contact inside the step at its own time of impact, so fast balls never tunnel and the
 // result does not depend on the display's frame rate.
-import { G, R, M, I, TABLE, PHYS, STEP, muBall, eCushion } from './constants.js';
+import { G, R, M, I, TABLE, POCKET, PHYS, STEP, muBall, eCushion } from './constants.js';
 import { SEGMENTS, POINTS, POCKETS, inHole } from './table.js';
 
 const nearPocket = (x, y) => POCKETS.some((p) => Math.hypot(x - p.x, y - p.y) < p.r + 0.03);
@@ -399,11 +399,14 @@ function cushionTime(b, max) {
   const s = (TABLE.noseZ - b.z) / R;
   if (Math.abs(s) >= 0.9) return null; // well above the nose: it flies over
   const rc = R * Math.sqrt(1 - s * s);
+  // Give pocket facings/jaw tips the same tiny clearance as the capture zone.
+  // The normal cushion noses retain their exact collision geometry.
+  const jawRc = Math.max(0, rc - POCKET.r * POCKET.forgiveness);
   let best = null, t = max;
   for (const g of SEGMENTS) {
     const vn = b.dx * g.nx + b.dy * g.ny;
     if (vn >= -1e-12) continue;
-    const px = b.x - g.ax, py = b.y - g.ay, gap = px * g.nx + py * g.ny - rc;
+    const px = b.x - g.ax, py = b.y - g.ay, gap = px * g.nx + py * g.ny - (g.facing ? jawRc : rc);
     if (gap < -rc) continue; // behind the line
     const tc = gap <= 0 ? 0 : gap / -vn;
     if (tc >= t) continue;
@@ -414,7 +417,7 @@ function cushionTime(b, max) {
   for (const p of POINTS) {
     const rx = b.x - p.x, ry = b.y - p.y, br = rx * b.dx + ry * b.dy;
     if (br >= -1e-12) continue;
-    const c = rx * rx + ry * ry - rc * rc, vv = b.dx * b.dx + b.dy * b.dy, disc = br * br - vv * c;
+    const c = rx * rx + ry * ry - jawRc * jawRc, vv = b.dx * b.dx + b.dy * b.dy, disc = br * br - vv * c;
     if (disc < 0) continue;
     const tc = c <= 0 ? 0 : (-br - Math.sqrt(disc)) / vv;
     if (tc >= t) continue;
